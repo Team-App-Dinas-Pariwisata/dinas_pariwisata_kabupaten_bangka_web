@@ -1,0 +1,6 @@
+// /etc/apt/apt.conf.d/52siparik-unattended
+// Security updates install nightly; if a reboot is needed it happens at 03:30 WIB.
+Unattended-Upgrade::Remove-Unused-Kernel-Packages "true";
+Unattended-Upgrade::Remove-Unused-Dependencies "true";
+Unattended-Upgrade::Automatic-Reboot "true";
+Unattended-Upgrade::Automatic-Reboot-Time "03:30";

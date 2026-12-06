@@ -1,0 +1,21 @@
+# Sized for an 8 GB VM shared with the app. The database is small (<50 MB),
+# so a 1 GB buffer pool holds all of it with plenty of room to grow.
+[mysqld]
+innodb_buffer_pool_size = 1G
+innodb_redo_log_capacity = 512M
+innodb_flush_method = O_DIRECT
+max_connections = 100
+skip-name-resolve
+local_infile = 0
+
+character-set-server = utf8mb4
+collation-server = utf8mb4_0900_ai_ci
+
+# Existing data was written with the server in UTC; keep it that way.
+default-time-zone = '+00:00'
+
+# Binary log stays on (MySQL default) for point-in-time recovery; keep 3 days.
+binlog_expire_logs_seconds = 259200
+
+slow_query_log = 1
+long_query_time = 1

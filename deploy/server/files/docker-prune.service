@@ -1,0 +1,9 @@
+[Unit]
+Description=Remove dangling Docker images and build cache older than 14 days
+After=docker.service
+
+[Service]
+Type=oneshot
+# Release images are pruned by release.sh (it keeps the last few for rollback).
+ExecStart=/usr/bin/docker image prune -f
+ExecStart=/usr/bin/docker builder prune -f --filter until=336h
