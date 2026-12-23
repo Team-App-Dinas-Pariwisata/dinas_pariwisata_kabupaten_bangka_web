@@ -12,7 +12,8 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const email = String(body.email ?? "").trim().toLowerCase();
     const password = String(body.password ?? "");
-    const requestedRole = body.role as AppRole;
+    const rawRole = String(body.role ?? "").trim().toLowerCase();
+    const requestedRole: AppRole = (rawRole === "pengguna" ? "petugas" : rawRole) as AppRole;
     if (!email || !password || !["admin","petugas"].includes(requestedRole)) {
       return NextResponse.json({message:"Email, kata sandi, dan jenis akun wajib diisi."},{status:400});
     }

@@ -5915,6 +5915,44 @@ a {
   font-size: 13.5px;
 }
 
+.submission-draft-banner {
+  margin-top: 16px;
+  padding: 10px 14px;
+  border: 1px solid #d2e4ea;
+  border-radius: 9px;
+  background: #eef6f8;
+  color: #365866;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.submission-draft-banner button,
+.submission-clear-file {
+  border: 1px solid #c5dbe2;
+  background: #ffffff;
+  color: #315f70;
+  border-radius: 7px;
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.submission-clear-file {
+  position: relative;
+  z-index: 2;
+  margin-top: 6px;
+}
+
+.submission-draft-banner button:hover,
+.submission-clear-file:hover {
+  background: #f4f9fa;
+}
+
 .submission-error {
   margin-top: 17px;
 }
@@ -13059,6 +13097,45 @@ body {
 .applicant-form-info {
   color: #446470;
   background: #edf5f6;
+}
+
+.applicant-draft-banner {
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border: 1px solid #d3e1ec;
+  border-radius: 9px;
+  background: #eef4fa;
+  color: #3b5875;
+  font-size: 12px;
+  line-height: 1.5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.applicant-draft-banner button,
+.applicant-clear-file {
+  border: 1px solid #c5d6e6;
+  background: #ffffff;
+  color: #345270;
+  border-radius: 7px;
+  padding: 4px 10px;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.applicant-clear-file {
+  position: relative;
+  z-index: 2;
+  margin-top: 6px;
+}
+
+.applicant-draft-banner button:hover,
+.applicant-clear-file:hover {
+  background: #f3f7fb;
 }
 
 .applicant-form-error {
@@ -20977,4 +21054,4 @@ body {
   .subsector-directory-card h3 {
     font-size: 12.5px !important;
   }
-}
+}

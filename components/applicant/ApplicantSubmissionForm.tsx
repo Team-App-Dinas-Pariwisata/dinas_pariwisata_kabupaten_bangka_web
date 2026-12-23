@@ -1,14 +1,28 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from "react";
-import { submissionConfigs, type SubmissionField, type SubmissionLookup, type SubmissionType } from "@/lib/submission-config";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { allSubmissionFields, submissionConfigs, type SubmissionField, type SubmissionLookup, type SubmissionType } from "@/lib/submission-config";
+import {
+  buildDraftKey,
+  clearSubmissionDraft,
+  formatFileSize,
+  friendlySubmitError,
+  hasMeaningfulDraftData,
+  loadSubmissionDraft,
+  parseApiJsonResponse,
+  saveSubmissionDraftFile,
+  saveSubmissionDraftMeta,
+  totalSelectedFilesBytes,
+  validateSubmissionFile,
+  type DraftFieldValue,
+} from "@/lib/submission-client";
 import { PortalIcon } from "@/components/portal/PortalIcon";
 import { startPortalLoading, stopPortalLoading } from "@/components/portal/PortalPreloader";
 
 type LookupOption = { value: number | string; label: string; kecamatan_id?: number };
 type LookupData = Record<SubmissionLookup, LookupOption[]>;
-type FieldValue = string | boolean | File | null;
+type FieldValue = DraftFieldValue;
 type ExistingFiles = Record<string, string>;
 
 type Props = {
@@ -76,6 +90,9 @@ function hasValue(value: FieldValue) {
 export function ApplicantSubmissionForm({ type, userName, userEmail, submissionId }: Props) {
   const config = submissionConfigs[type];
   const editMode = Number.isInteger(submissionId) && Number(submissionId) > 0;
+  const draftKey = useMemo(() => buildDraftKey("applicant", type, userEmail), [type, userEmail]);
+  const defaultValues = useMemo(() => initialValues(type, userName, userEmail), [type, userName, userEmail]);
+  const draftReadyRef = useRef(false);
   const [stepIndex, setStepIndex] = useState(0);
   const [values, setValues] = useState<Record<string, FieldValue>>(() => initialValues(type, userName, userEmail));
   const [existingFiles, setExistingFiles] = useState<ExistingFiles>({});
@@ -89,20 +106,70 @@ export function ApplicantSubmissionForm({ type, userName, userEmail, submissionI
   const [currentStatus, setCurrentStatus] = useState("");
   const [verificationNote, setVerificationNote] = useState("");
   const [editable, setEditable] = useState(true);
+  const [draftRestored, setDraftRestored] = useState(false);
+  const [draftSavedAt, setDraftSavedAt] = useState<number | null>(null);
 
   useEffect(() => {
     let active = true;
     fetch("/api/public/lookups", { cache: "no-store" })
       .then(async (response) => {
-        const payload = await response.json();
-        if (!response.ok) throw new Error(payload.message || "Pilihan data gagal dimuat.");
-        return payload.data as LookupData;
+        const payload = await parseApiJsonResponse<{ data?: LookupData }>(response, "Pilihan data gagal dimuat.");
+        return (payload.data ?? { subsektor: [], kecamatan: [], kelurahan: [], komunitas: [] }) as LookupData;
       })
       .then((data) => { if (active) setLookups(data); })
-      .catch((err) => { if (active) setError(err instanceof Error ? err.message : "Pilihan data gagal dimuat."); })
+      .catch((err) => { if (active) setError(friendlySubmitError(err, "Pilihan data gagal dimuat.")); })
       .finally(() => { if (active) setLoadingLookups(false); });
     return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    if (editMode) {
+      draftReadyRef.current = false;
+      return;
+    }
+
+    let active = true;
+    draftReadyRef.current = false;
+
+    loadSubmissionDraft(draftKey)
+      .then((draft) => {
+        if (!active) return;
+        if (draft) {
+          const merged: Record<string, FieldValue> = { ...defaultValues };
+          for (const [key, val] of Object.entries(draft.values)) {
+            if (key in merged && key !== "konfirmasi_kebenaran") {
+              merged[key] = val;
+            }
+          }
+          for (const [key, file] of Object.entries(draft.files)) {
+            if (key in merged) {
+              merged[key] = file;
+            }
+          }
+          setValues(merged);
+          setStepIndex(Math.min(Math.max(0, draft.stepIndex), config.steps.length - 1));
+          setDraftRestored(true);
+          setDraftSavedAt(draft.savedAt);
+        }
+      })
+      .finally(() => {
+        if (active) draftReadyRef.current = true;
+      });
+
+    return () => { active = false; };
+  }, [editMode, draftKey, defaultValues, config.steps.length]);
+
+  useEffect(() => {
+    if (editMode || !draftReadyRef.current || registration) return;
+    if (!hasMeaningfulDraftData(values, defaultValues, stepIndex)) return;
+
+    const timer = window.setTimeout(() => {
+      const saved = saveSubmissionDraftMeta(draftKey, stepIndex, values);
+      if (saved) setDraftSavedAt(saved);
+    }, 300);
+
+    return () => window.clearTimeout(timer);
+  }, [editMode, draftKey, values, defaultValues, stepIndex, registration]);
 
   useEffect(() => {
     if (!editMode || !submissionId) return;
@@ -112,9 +179,9 @@ export function ApplicantSubmissionForm({ type, userName, userEmail, submissionI
 
     fetch(`/api/akun/submissions?type=${encodeURIComponent(type)}&id=${submissionId}`, { cache: "no-store" })
       .then(async (response) => {
-        const payload = await response.json();
-        if (!response.ok) throw new Error(payload.message || "Data pengajuan gagal dimuat.");
-        return payload.data as SubmissionDetail;
+        const payload = await parseApiJsonResponse<{ data?: SubmissionDetail }>(response, "Data pengajuan gagal dimuat.");
+        if (!payload.data) throw new Error("Data pengajuan tidak ditemukan.");
+        return payload.data;
       })
       .then((data) => {
         if (!active) return;
@@ -129,7 +196,7 @@ export function ApplicantSubmissionForm({ type, userName, userEmail, submissionI
       .catch((err) => {
         if (active) {
           setEditable(false);
-          setError(err instanceof Error ? err.message : "Data pengajuan gagal dimuat.");
+          setError(friendlySubmitError(err, "Data pengajuan gagal dimuat."));
         }
       })
       .finally(() => {
@@ -158,6 +225,45 @@ export function ApplicantSubmissionForm({ type, userName, userEmail, submissionI
     setValues((old) => ({ ...old, [key]: value }));
     setError("");
   }
+
+  function handleFileChange(field: SubmissionField, event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0] ?? null;
+    if (file) {
+      const validationError = validateSubmissionFile(file, field);
+      if (validationError) {
+        event.target.value = "";
+        setError(validationError);
+        return;
+      }
+    }
+    setValues((old) => ({ ...old, [field.key]: file }));
+    setError("");
+    if (!editMode) {
+      void saveSubmissionDraftFile(draftKey, field.key, file).then((saved) => {
+        if (saved) setDraftSavedAt(Date.now());
+      });
+    }
+  }
+
+  function removeSelectedFile(fieldKey: string) {
+    setValues((old) => ({ ...old, [fieldKey]: null }));
+    setError("");
+    if (!editMode) {
+      void saveSubmissionDraftFile(draftKey, fieldKey, null);
+    }
+  }
+
+  async function resetDraft() {
+    await clearSubmissionDraft(draftKey);
+    setValues(initialValues(type, userName, userEmail));
+    setStepIndex(0);
+    setDraftRestored(false);
+    setDraftSavedAt(null);
+    setError("");
+  }
+
+  const totalUploadBytes = useMemo(() => totalSelectedFilesBytes(values), [values]);
+  const hasFileFieldOnCurrentStep = currentStep.fields.some((field) => field.type === "file");
 
   function optionsFor(field: SubmissionField) {
     if (field.options) return field.options;
@@ -194,6 +300,18 @@ export function ApplicantSubmissionForm({ type, userName, userEmail, submissionI
       return;
     }
 
+    for (const field of allSubmissionFields(type)) {
+      if (field.type !== "file") continue;
+      const file = values[field.key];
+      if (file instanceof File) {
+        const validationError = validateSubmissionFile(file, field);
+        if (validationError) {
+          setError(validationError);
+          return;
+        }
+      }
+    }
+
     setSubmitting(true);
     setError("");
     startPortalLoading(editMode ? "Menyimpan perubahan pengajuan…" : "Mengirimkan data pengajuan…");
@@ -212,13 +330,18 @@ export function ApplicantSubmissionForm({ type, userName, userEmail, submissionI
         method: editMode ? "PATCH" : "POST",
         body,
       });
-      const payload = await response.json();
-      if (!response.ok) throw new Error(payload.message || (editMode ? "Perubahan pengajuan gagal disimpan." : "Pengajuan gagal dikirim."));
+      const fallback = editMode ? "Perubahan pengajuan gagal disimpan." : "Pengajuan gagal dikirim.";
+      const payload = await parseApiJsonResponse<{ data?: { no_registrasi?: string; status?: string } }>(response, fallback);
+      if (!editMode) {
+        void clearSubmissionDraft(draftKey);
+        setDraftRestored(false);
+        setDraftSavedAt(null);
+      }
       setRegistration(String(payload.data?.no_registrasi ?? currentRegistration ?? ""));
       setCurrentStatus(String(payload.data?.status ?? "Menunggu"));
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (err) {
-      setError(err instanceof Error ? err.message : (editMode ? "Perubahan pengajuan gagal disimpan." : "Pengajuan gagal dikirim."));
+      setError(friendlySubmitError(err, editMode ? "Perubahan pengajuan gagal disimpan." : "Pengajuan gagal dikirim."));
     } finally {
       setSubmitting(false);
       stopPortalLoading();
@@ -291,6 +414,24 @@ export function ApplicantSubmissionForm({ type, userName, userEmail, submissionI
 
           {loadingSubmission && <div className="applicant-form-info">Memuat data pengajuan Anda…</div>}
           {loadingLookups && <div className="applicant-form-info">Memuat pilihan data wilayah dan subsektor…</div>}
+          {!editMode && (draftRestored || draftSavedAt) && (
+            <div className="applicant-draft-banner">
+              <span>
+                {draftRestored ? "Draft pengajuan sebelumnya dipulihkan" : "Draft tersimpan otomatis di perangkat ini"}
+                {draftSavedAt
+                  ? ` · ${new Date(draftSavedAt).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}`
+                  : ""}
+              </span>
+              <button type="button" onClick={() => void resetDraft()} disabled={submitting}>
+                Hapus Draft
+              </button>
+            </div>
+          )}
+          {hasFileFieldOnCurrentStep && totalUploadBytes > 0 && (
+            <div className="applicant-form-info">
+              Total ukuran file terpilih: <strong>{formatFileSize(totalUploadBytes)}</strong> (maksimal 5 MB per file).
+            </div>
+          )}
           {error && <div className="applicant-form-error">{error}</div>}
 
           <fieldset className="applicant-edit-fieldset" disabled={loadingSubmission || !editable || submitting}>
@@ -314,10 +455,36 @@ export function ApplicantSubmissionForm({ type, userName, userEmail, submissionI
                       <span className="applicant-checkline"><input type="checkbox" checked={Boolean(value)} onChange={(e) => setValue(field.key, e.target.checked)} /><span>{field.label}{field.required ? <b> *</b> : null}</span></span>
                     ) : field.type === "file" ? (
                       <span className={`applicant-filebox ${field.fileKind === "document" ? "document-file" : "image-file"}`}>
-                        <input type="file" accept={field.accept} onChange={(e: ChangeEvent<HTMLInputElement>) => setValue(field.key, e.target.files?.[0] ?? null)} />
+                        <input
+                          key={value instanceof File ? `${field.key}-${value.name}-${value.size}` : `${field.key}-empty`}
+                          type="file"
+                          accept={field.accept}
+                          onChange={(e: ChangeEvent<HTMLInputElement>) => handleFileChange(field, e)}
+                        />
                         <PortalIcon name="plus" />
-                        <strong>{value instanceof File ? value.name : existingFile ? "Ganti file jika diperlukan" : field.fileKind === "document" ? "Pilih dokumen" : "Pilih gambar"}</strong>
+                        <strong>
+                          {value instanceof File
+                            ? `${value.name} (${formatFileSize(value.size)})`
+                            : existingFile
+                              ? "Ganti file jika diperlukan"
+                              : field.fileKind === "document"
+                                ? "Pilih dokumen"
+                                : "Pilih gambar"}
+                        </strong>
                         <small>{field.fileKind === "document" ? "Dokumen PDF, JPG/JPEG, atau PNG" : "Gambar JPG/JPEG atau PNG"} · maksimal 5 MB · Cloudflare R2</small>
+                        {value instanceof File && (
+                          <button
+                            type="button"
+                            className="applicant-clear-file"
+                            onClick={(event) => {
+                              event.preventDefault();
+                              event.stopPropagation();
+                              removeSelectedFile(field.key);
+                            }}
+                          >
+                            Hapus file
+                          </button>
+                        )}
                         {existingFile && !(value instanceof File) && (
                           <a className="applicant-existing-file" href={existingFile} target="_blank" rel="noreferrer" onClick={(event) => event.stopPropagation()}>
                             <PortalIcon name="eye" /> Lihat file saat ini
