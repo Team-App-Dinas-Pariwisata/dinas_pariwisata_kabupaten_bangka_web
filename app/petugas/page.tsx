@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { LoginForm } from "@/components/portal/LoginForm";
 import { getPageUser } from "@/lib/auth";
@@ -11,7 +12,7 @@ export default async function LoginPage() {
   return (
     <main className="auth-page">
       <div className="auth-visual">
-        <a href="/" className="auth-back">← Beranda</a>
+        <Link href="/" className="auth-back">← Beranda</Link>
         <div className="auth-visual-copy">
           <p>SI PARIK BANGKA KABUPATEN BANGKA</p>
           <h2>Satu portal untuk verifikasi pengajuan dan pengelolaan informasi kreatif.</h2>

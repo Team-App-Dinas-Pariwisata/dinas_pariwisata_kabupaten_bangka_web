@@ -490,7 +490,13 @@ export async function generateMobileImageVariant(
 ): Promise<{ buffer: Buffer; contentType: string } | null> {
   try {
     const sharpModule = await import("sharp");
-    const sharp = (sharpModule.default || sharpModule) as unknown as (input: Buffer) => any;
+    type SharpPipeline = {
+      rotate: () => SharpPipeline;
+      resize: (options: { width: number; withoutEnlargement: boolean }) => SharpPipeline;
+      webp: (options: { quality: number; effort: number }) => SharpPipeline;
+      toBuffer: () => Promise<Buffer>;
+    };
+    const sharp = (sharpModule.default || sharpModule) as unknown as (input: Buffer) => SharpPipeline;
     const compressed = await sharp(buffer)
       .rotate()
       .resize({ width: 800, withoutEnlargement: true })

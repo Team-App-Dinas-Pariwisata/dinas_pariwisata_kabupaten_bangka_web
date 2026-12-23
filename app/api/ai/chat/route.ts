@@ -242,7 +242,7 @@ export async function POST(request: NextRequest) {
     const timer = setTimeout(() => controller.abort(), 12_000);
     try {
       // Endpoint utama pada backend Python v2.
-      let response = await postToPython("/web-intent", pythonBody, controller.signal);
+      const response = await postToPython("/web-intent", pythonBody, controller.signal);
 
       // Kompatibilitas dengan chatbot_pariwisata_spk.py versi awal yang belum
       // memiliki /web-intent tetapi sudah memiliki /kriteria.

@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 type Props = {
   googleReady: boolean;
   error?: string;
@@ -29,7 +31,7 @@ function GoogleMark() {
 export function GoogleSignupCard({ googleReady, error }: Props) {
   return (
     <section className="applicant-auth-card">
-      <a href="/" className="applicant-auth-logo"><img src="/logo-si-parik-preloader.png" alt="SI PARIK BANGKA" /></a>
+      <Link href="/" className="applicant-auth-logo"><img src="/logo-si-parik-preloader.png" alt="SI PARIK BANGKA" /></Link>
       <p className="applicant-auth-kicker">AKUN PENGAJU SI PARIK BANGKA</p>
       <h1>Buat akun dan ajukan data dengan Google.</h1>
       <p className="applicant-auth-copy">Tidak perlu membuat kata sandi baru. Akun pengaju dibuat otomatis setelah Google mengonfirmasi nama dan email Anda.</p>

@@ -4,7 +4,18 @@ import Link from "next/link";
 import { PortalIcon } from "./PortalIcon";
 import { SortableTableHeader, TablePagination, type SortDirection } from "./DataTableControls";
 
-export default function MonitoringSampahTable({rows}:{rows:any[]}) {
+type MonitoringSampahRow = {
+  id?: number | string;
+  nama_pelapor?: string | null;
+  lokasi_nama?: string | null;
+  deteksi_utama?: string | null;
+  confidence?: number | string | null;
+  status?: string | null;
+  created_at?: string | number | Date | null;
+  [key: string]: unknown;
+};
+
+export default function MonitoringSampahTable({rows}:{rows:MonitoringSampahRow[]}) {
  const [query,setQuery]=useState("");
  const [sortKey,setSortKey]=useState("created_at");
  const [direction,setDirection]=useState<SortDirection>("desc");
@@ -36,13 +47,13 @@ export default function MonitoringSampahTable({rows}:{rows:any[]}) {
  <div className="dm-table-wrap">
   <table className="dm-table">
    <thead><tr>{cols.map(([k,l])=><SortableTableHeader key={k} label={l} sortKey={k} activeKey={sortKey} direction={direction} onSort={changeSort}/>)}<th>Aksi</th></tr></thead>
-   <tbody>{items.map(r=><tr key={r.id}>
+   <tbody>{items.map((r,idx)=><tr key={String(r.id ?? idx)}>
     <td>{r.nama_pelapor}</td>
     <td>{r.lokasi_nama}</td>
     <td>{r.deteksi_utama||"—"}</td>
     <td>{r.confidence?`${(Number(r.confidence)*100).toFixed(1)}%`:"—"}</td>
-    <td><span className={`portal-status ${String(r.status).toLowerCase()}`}>{r.status}</span></td>
-    <td>{new Date(r.created_at).toLocaleString("id-ID")}</td>
+    <td><span className={`portal-status ${String(r.status ?? "").toLowerCase()}`}>{r.status}</span></td>
+    <td>{r.created_at ? new Date(r.created_at).toLocaleString("id-ID") : "—"}</td>
     <td className="dm-actions">
 
   <Link

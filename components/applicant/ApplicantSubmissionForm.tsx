@@ -174,7 +174,6 @@ export function ApplicantSubmissionForm({ type, userName, userEmail, submissionI
   useEffect(() => {
     if (!editMode || !submissionId) return;
     let active = true;
-    setLoadingSubmission(true);
     startPortalLoading("Memuat data pengajuan…");
 
     fetch(`/api/akun/submissions?type=${encodeURIComponent(type)}&id=${submissionId}`, { cache: "no-store" })

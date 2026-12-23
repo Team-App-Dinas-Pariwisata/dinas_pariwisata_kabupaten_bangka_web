@@ -1,3 +1,4 @@
+import Link from "next/link";
 import PublicContactSection from "@/components/public/PublicContactSection";
 
 export default function PublicSiteFooter() {
@@ -8,9 +9,9 @@ export default function PublicSiteFooter() {
       <footer className="footer">
         <div className="page-container footer-main">
           <div className="footer-brand">
-            <a className="footer-si-parik-brand" href="/#beranda" aria-label="SI PARIK BANGKA">
+            <Link className="footer-si-parik-brand" href="/#beranda" aria-label="SI PARIK BANGKA">
               <img src="/logo-si-parik-preloader.png" alt="SI PARIK BANGKA" />
-            </a>
+            </Link>
             <p>
               Aplikasi Pendataan Pelaku Ekonomi Kreatif dan SDM Pariwisata Kabupaten Bangka.
             </p>
@@ -18,28 +19,28 @@ export default function PublicSiteFooter() {
 
           <div className="footer-column">
             <strong>Navigasi</strong>
-            <a href="/#beranda">Beranda</a>
-            <a href="/#subsektor">Subsektor</a>
-            <a href="/#pelaku-ekraf">Pelaku Ekraf</a>
-            <a href="/#dokumen">Pengajuan</a>
+            <Link href="/#beranda">Beranda</Link>
+            <Link href="/#subsektor">Subsektor</Link>
+            <Link href="/#pelaku-ekraf">Pelaku Ekraf</Link>
+            <Link href="/#dokumen">Pengajuan</Link>
           </div>
 
           <div className="footer-column">
             <strong>Layanan</strong>
-            <a href="/#dokumen">Dokumen Pengajuan</a>
-            <a href="/#pelaku-ekraf">Komunitas &amp; Asosiasi</a>
-            <a href="/berita">Berita</a>
-            <a href="/acara">Acara</a>
+            <Link href="/#dokumen">Dokumen Pengajuan</Link>
+            <Link href="/#pelaku-ekraf">Komunitas &amp; Asosiasi</Link>
+            <Link href="/berita">Berita</Link>
+            <Link href="/acara">Acara</Link>
             <a href="#kontak">Kontak Kami</a>
-            <a href="/akun/masuk">Akun Pengaju</a>
-            <a href="/petugas">Portal Admin &amp; Petugas</a>
+            <Link href="/akun/masuk">Akun Pengaju</Link>
+            <Link href="/petugas">Portal Admin &amp; Petugas</Link>
           </div>
 
           <div className="footer-column footer-contact">
             <strong>Dinas Pariwisata &amp; Kebudayaan</strong>
             <span>Kabupaten Bangka</span>
             <span>Provinsi Kepulauan Bangka Belitung</span>
-            <a href="/#beranda">exotic.bangka.go.id</a>
+            <Link href="/#beranda">exotic.bangka.go.id</Link>
           </div>
         </div>
 

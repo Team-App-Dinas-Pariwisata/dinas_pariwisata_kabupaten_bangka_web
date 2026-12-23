@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import PublicSiteHeader from "@/components/public/PublicSiteHeader";
 import VerifiedDirectory from "@/components/public/VerifiedDirectory";
@@ -372,7 +373,7 @@ export default function Home() {
                   <div>
                     <span>Berita terbaru</span>
                     <strong>Informasi & cerita</strong>
-                    <a href="/berita" className="editorial-all-link">Lihat semua berita →</a>
+                    <Link href="/berita" className="editorial-all-link">Lihat semua berita →</Link>
                   </div>
                   <span className="editorial-count">{beritaItems.length.toString().padStart(2, "0")}</span>
                 </div>
@@ -431,7 +432,7 @@ export default function Home() {
                   <div>
                     <span>Agenda pilihan</span>
                     <strong>Acara & aktivitas</strong>
-                    <a href="/acara" className="editorial-all-link">Lihat semua acara →</a>
+                    <Link href="/acara" className="editorial-all-link">Lihat semua acara →</Link>
                   </div>
                   <span className="editorial-count">{acaraItems.length.toString().padStart(2, "0")}</span>
                 </div>
@@ -529,10 +530,10 @@ export default function Home() {
             <strong>Layanan</strong>
             {/* <a href="#dokumen">Dokumen Pengajuan</a> */}
             {/* <a href="#pelaku-ekraf">Komunitas & Asosiasi</a> */}
-            <a href="/berita">Berita</a>
-            <a href="/acara">Acara</a>
+            <Link href="/berita">Berita</Link>
+            <Link href="/acara">Acara</Link>
             <a href="#kontak">Kontak Kami</a>
-            <a href="/akun/masuk">Akun Pengaju</a>
+            <Link href="/akun/masuk">Akun Pengaju</Link>
             {/* <a href="/petugas">Portal Admin & Petugas</a> */}
           </div>
 

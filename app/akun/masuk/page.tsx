@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { GoogleSignupCard } from "@/components/applicant/GoogleSignupCard";
 import { getPageUser } from "@/lib/auth";
@@ -15,7 +16,7 @@ export default async function ApplicantLoginPage({ searchParams }: { searchParam
   return (
     <main className="applicant-auth-page">
       <section className="applicant-auth-visual">
-        <a className="applicant-auth-back" href="/">← Kembali ke beranda</a>
+        <Link className="applicant-auth-back" href="/">← Kembali ke beranda</Link>
         <div>
           <p>LAYANAN PENGAJUAN DIGITAL</p>
           <h2>Satu akun untuk seluruh pengajuan Ekraf dan SDM Pariwisata Bangka.</h2>
