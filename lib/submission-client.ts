@@ -116,6 +116,14 @@ function openDraftDb(): Promise<IDBDatabase | null> {
     return Promise.resolve(null);
   }
   return new Promise((resolve) => {
+    let settled = false;
+    const finish = (db: IDBDatabase | null) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timeoutId);
+      resolve(db);
+    };
+    const timeoutId = window.setTimeout(() => finish(null), 2000);
     try {
       const request = window.indexedDB.open(IDB_NAME, IDB_VERSION);
       request.onupgradeneeded = () => {
@@ -125,11 +133,11 @@ function openDraftDb(): Promise<IDBDatabase | null> {
           store.createIndex("by_draftKey", "draftKey", { unique: false });
         }
       };
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => resolve(null);
-      request.onblocked = () => resolve(null);
+      request.onsuccess = () => finish(request.result);
+      request.onerror = () => finish(null);
+      request.onblocked = () => finish(null);
     } catch {
-      resolve(null);
+      finish(null);
     }
   });
 }
@@ -253,27 +261,33 @@ async function loadDraftFiles(draftKey: string): Promise<Record<string, File>> {
   });
 }
 
+export function loadSubmissionDraftMeta(draftKey: string): Omit<LoadedSubmissionDraft, "files"> | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(draftKey);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<StoredDraftMeta>;
+    if (parsed && parsed.version === DRAFT_STORAGE_VERSION && parsed.values && typeof parsed.values === "object") {
+      return {
+        savedAt: typeof parsed.savedAt === "number" ? parsed.savedAt : Date.now(),
+        stepIndex: typeof parsed.stepIndex === "number" && parsed.stepIndex >= 0 ? parsed.stepIndex : 0,
+        values: parsed.values as Record<string, string | boolean>,
+      };
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+export async function loadSubmissionDraftFiles(draftKey: string): Promise<Record<string, File>> {
+  return loadDraftFiles(draftKey);
+}
+
 export async function loadSubmissionDraft(draftKey: string): Promise<LoadedSubmissionDraft | null> {
   if (typeof window === "undefined") return null;
 
-  let meta: StoredDraftMeta | null = null;
-  try {
-    const raw = window.localStorage.getItem(draftKey);
-    if (raw) {
-      const parsed = JSON.parse(raw) as Partial<StoredDraftMeta>;
-      if (parsed && parsed.version === DRAFT_STORAGE_VERSION && parsed.values && typeof parsed.values === "object") {
-        meta = {
-          version: DRAFT_STORAGE_VERSION,
-          savedAt: typeof parsed.savedAt === "number" ? parsed.savedAt : Date.now(),
-          stepIndex: typeof parsed.stepIndex === "number" && parsed.stepIndex >= 0 ? parsed.stepIndex : 0,
-          values: parsed.values as Record<string, string | boolean>,
-        };
-      }
-    }
-  } catch {
-    meta = null;
-  }
-
+  const meta = loadSubmissionDraftMeta(draftKey);
   const files = await loadDraftFiles(draftKey);
   const hasFiles = Object.keys(files).length > 0;
 

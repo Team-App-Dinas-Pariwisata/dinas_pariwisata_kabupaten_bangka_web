@@ -9,7 +9,8 @@ import {
   formatFileSize,
   friendlySubmitError,
   hasMeaningfulDraftData,
-  loadSubmissionDraft,
+  loadSubmissionDraftFiles,
+  loadSubmissionDraftMeta,
   parseApiJsonResponse,
   saveSubmissionDraftFile,
   saveSubmissionDraftMeta,
@@ -72,32 +73,35 @@ export function PublicSubmissionForm({ type }: Props) {
 
   useEffect(() => {
     let active = true;
-    draftReadyRef.current = false;
-
-    loadSubmissionDraft(draftKey)
-      .then((draft) => {
-        if (!active) return;
-        if (draft) {
-          const merged: Record<string, FieldValue> = { ...defaultValues };
-          for (const [key, val] of Object.entries(draft.values)) {
-            if (key in merged && key !== "konfirmasi_kebenaran") {
-              merged[key] = val;
-            }
-          }
-          for (const [key, file] of Object.entries(draft.files)) {
-            if (key in merged) {
-              merged[key] = file;
-            }
-          }
-          setValues(merged);
-          setStepIndex(Math.min(Math.max(0, draft.stepIndex), config.steps.length - 1));
-          setDraftRestored(true);
-          setDraftSavedAt(draft.savedAt);
+    const meta = loadSubmissionDraftMeta(draftKey);
+    if (meta) {
+      const merged: Record<string, FieldValue> = { ...defaultValues };
+      for (const [key, val] of Object.entries(meta.values)) {
+        if (key in merged && key !== "konfirmasi_kebenaran") {
+          merged[key] = val;
         }
-      })
-      .finally(() => {
-        if (active) draftReadyRef.current = true;
+      }
+      setValues(merged);
+      setStepIndex(Math.min(Math.max(0, meta.stepIndex), config.steps.length - 1));
+      setDraftRestored(true);
+      setDraftSavedAt(meta.savedAt);
+    }
+
+    draftReadyRef.current = true;
+
+    void loadSubmissionDraftFiles(draftKey).then((files) => {
+      if (!active || Object.keys(files).length === 0) return;
+      setValues((old) => {
+        const next = { ...old };
+        for (const [key, file] of Object.entries(files)) {
+          if (key in next && !(next[key] instanceof File)) {
+            next[key] = file;
+          }
+        }
+        return next;
       });
+      setDraftRestored(true);
+    });
 
     return () => { active = false; };
   }, [draftKey, defaultValues, config.steps.length]);
@@ -106,12 +110,8 @@ export function PublicSubmissionForm({ type }: Props) {
     if (!draftReadyRef.current || registration) return;
     if (!hasMeaningfulDraftData(values, defaultValues, stepIndex)) return;
 
-    const timer = window.setTimeout(() => {
-      const saved = saveSubmissionDraftMeta(draftKey, stepIndex, values);
-      if (saved) setDraftSavedAt(saved);
-    }, 300);
-
-    return () => window.clearTimeout(timer);
+    const saved = saveSubmissionDraftMeta(draftKey, stepIndex, values);
+    if (saved) setDraftSavedAt(saved);
   }, [draftKey, values, defaultValues, stepIndex, registration]);
 
   const currentStep = config.steps[stepIndex];
@@ -123,7 +123,12 @@ export function PublicSubmissionForm({ type }: Props) {
   );
 
   function setValue(key: string, value: FieldValue) {
-    setValues((old) => ({ ...old, [key]: value }));
+    const next = { ...values, [key]: value };
+    setValues(next);
+    if (!registration && hasMeaningfulDraftData(next, defaultValues, stepIndex)) {
+      const saved = saveSubmissionDraftMeta(draftKey, stepIndex, next);
+      if (saved) setDraftSavedAt(saved);
+    }
     setError("");
   }
 
@@ -179,13 +184,23 @@ export function PublicSubmissionForm({ type }: Props) {
       return;
     }
     setError("");
-    setStepIndex((index) => Math.min(index + 1, config.steps.length - 1));
+    const nextIdx = Math.min(stepIndex + 1, config.steps.length - 1);
+    setStepIndex(nextIdx);
+    if (!registration) {
+      const saved = saveSubmissionDraftMeta(draftKey, nextIdx, values);
+      if (saved) setDraftSavedAt(saved);
+    }
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   function previousStep() {
     setError("");
-    setStepIndex((index) => Math.max(index - 1, 0));
+    const prevIdx = Math.max(stepIndex - 1, 0);
+    setStepIndex(prevIdx);
+    if (!registration && hasMeaningfulDraftData(values, defaultValues, prevIdx)) {
+      const saved = saveSubmissionDraftMeta(draftKey, prevIdx, values);
+      if (saved) setDraftSavedAt(saved);
+    }
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
