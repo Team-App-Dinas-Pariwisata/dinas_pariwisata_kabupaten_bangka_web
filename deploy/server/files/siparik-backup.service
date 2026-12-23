@@ -1,0 +1,12 @@
+[Unit]
+Description=Si Parik database backup
+Wants=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+User=deploy
+Group=deploy
+ExecStart=/srv/siparik/bin/backup-db.sh daily
+Nice=10
+IOSchedulingClass=idle

@@ -1,0 +1,38 @@
+{
+	email {$ACME_EMAIL}
+	# If Cloudflare (orange cloud) is ever put in front, add:
+	#   servers { trusted_proxies static <cloudflare ranges> }
+	# so X-Forwarded-For keeps the real client IP for the login rate limiter.
+}
+
+www.{$SITE_DOMAIN} {
+	redir https://{$SITE_DOMAIN}{uri} permanent
+}
+
+{$SITE_DOMAIN} {
+	encode zstd gzip
+
+	# Uploads are capped at 10 MB in the app (R2_MAX_IMAGE_MB); leave some headroom.
+	request_body {
+		max_size 15MB
+	}
+
+	header -Server
+
+	# Block probes for files that never exist in this app.
+	@probes path /.env* /.git* /wp-* /xmlrpc.php /phpmyadmin* *.php
+	respond @probes 404
+
+	reverse_proxy app:3000 {
+		# Caddy replaces client-supplied X-Forwarded-* headers because no
+		# trusted_proxies are set, so the leftmost X-Forwarded-For is the real IP.
+		health_uri /api/health
+		health_interval 15s
+		lb_try_duration 10s
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}

@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Installed at /srv/siparik/repo.git/hooks/post-receive.
+# A push to main builds and deploys that commit. Other branches are stored only.
+# The release keeps running if your SSH connection drops; output is logged to
+# /srv/siparik/state/release-<sha>.log and streamed back to `git push` meanwhile.
+set -uo pipefail
+DEPLOY_BRANCH=main
+STATE=/srv/siparik/state
+
+while read -r _old new ref; do
+  if [[ "$ref" != "refs/heads/$DEPLOY_BRANCH" ]]; then
+    echo "stored $ref (only $DEPLOY_BRANCH is deployed)"
+    continue
+  fi
+  [[ "$new" =~ ^0+$ ]] && continue
+
+  logf="$STATE/release-$new.log"
+  echo "==> deploying $new"
+  setsid nohup /srv/siparik/bin/release.sh "$new" >"$logf" 2>&1 </dev/null &
+  tail -n +1 -f --pid=$! "$logf"
+
+  result="$(cat "$STATE/release-$new.status" 2>/dev/null || echo unknown)"
+  echo "==> result: $result (log: $logf)"
+done
+
+# Old logs: keep 30 days.
+find "$STATE" -name 'release-*' -mtime +30 -delete 2>/dev/null || true
