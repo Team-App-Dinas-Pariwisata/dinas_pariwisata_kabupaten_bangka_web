@@ -83,6 +83,81 @@ export function totalSelectedFilesBytes(values: Record<string, DraftFieldValue>)
   return total;
 }
 
+const AUTO_COMPRESS_THRESHOLD_BYTES = 900 * 1024; // 900 KB
+const MAX_IMAGE_DIMENSION = 1920;
+
+/**
+ * Mengompres foto berukuran besar langsung di browser sebelum masuk form/draft,
+ * agar upload dari HP jauh lebih cepat dan tidak mudah putus/timeout.
+ * - PDF tidak disentuh.
+ * - JPEG dikompres (max 1920px, kualitas 0.82).
+ * - PNG hanya di-resize jika > 1920px (tetap PNG agar transparansi logo terjaga).
+ * - Jika gagal atau hasil tidak lebih kecil, file asli tetap dipakai.
+ */
+export async function compressImageIfNeeded(file: File): Promise<File> {
+  if (typeof window === "undefined" || file.size <= AUTO_COMPRESS_THRESHOLD_BYTES) {
+    return file;
+  }
+
+  const mime = file.type.toLowerCase().split(";", 1)[0].trim();
+  const ext = file.name.toLowerCase().split(".").pop() ?? "";
+  const isJpeg = mime === "image/jpeg" || mime === "image/jpg" || ext === "jpg" || ext === "jpeg";
+  const isPng = mime === "image/png" || ext === "png";
+  if (!isJpeg && !isPng) return file;
+
+  let objectUrl = "";
+  try {
+    objectUrl = URL.createObjectURL(file);
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error("Gagal membaca gambar"));
+      el.src = objectUrl;
+    });
+
+    const width = img.naturalWidth || img.width;
+    const height = img.naturalHeight || img.height;
+    if (!width || !height) return file;
+
+    const maxSide = Math.max(width, height);
+    if (isPng && maxSide <= MAX_IMAGE_DIMENSION) {
+      return file;
+    }
+
+    const scale = maxSide > MAX_IMAGE_DIMENSION ? MAX_IMAGE_DIMENSION / maxSide : 1;
+    const targetW = Math.max(1, Math.round(width * scale));
+    const targetH = Math.max(1, Math.round(height * scale));
+
+    const canvas = document.createElement("canvas");
+    canvas.width = targetW;
+    canvas.height = targetH;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return file;
+
+    ctx.drawImage(img, 0, 0, targetW, targetH);
+
+    const outputType = isPng ? "image/png" : "image/jpeg";
+    const quality = isPng ? undefined : 0.82;
+
+    const blob = await new Promise<Blob | null>((resolve) => {
+      canvas.toBlob((result) => resolve(result), outputType, quality);
+    });
+
+    if (!blob || blob.size <= 0 || blob.size >= file.size) {
+      return file;
+    }
+
+    return new File([blob], file.name, {
+      type: outputType,
+      lastModified: file.lastModified || Date.now(),
+    });
+  } catch {
+    return file;
+  } finally {
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
+  }
+}
+
 export function buildDraftKey(scope: "applicant" | "public", type: string, userEmail?: string): string {
   const normalizedUser = scope === "applicant"
     ? (userEmail?.trim().toLowerCase() || "anonymous")

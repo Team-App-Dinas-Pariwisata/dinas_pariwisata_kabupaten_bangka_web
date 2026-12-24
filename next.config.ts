@@ -8,6 +8,12 @@ const nextConfig: NextConfig = {
   // Do not advertise the framework version.
   poweredByHeader: false,
 
+  // Izinkan payload multipart pengajuan (hingga 5 file x 5 MB + field form)
+  // tidak terpotong di batas default 10 MB milik proxy.ts.
+  experimental: {
+    proxyClientMaxBodySize: "30mb",
+  },
+
   async headers() {
     return [
       {

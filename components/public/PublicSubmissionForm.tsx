@@ -6,6 +6,7 @@ import { allSubmissionFields, submissionConfigs, type SubmissionField, type Subm
 import {
   buildDraftKey,
   clearSubmissionDraft,
+  compressImageIfNeeded,
   formatFileSize,
   friendlySubmitError,
   hasMeaningfulDraftData,
@@ -132,15 +133,19 @@ export function PublicSubmissionForm({ type }: Props) {
     setError("");
   }
 
-  function handleFileChange(field: SubmissionField, event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0] ?? null;
-    if (file) {
-      const validationError = validateSubmissionFile(file, field);
+  async function handleFileChange(field: SubmissionField, event: ChangeEvent<HTMLInputElement>) {
+    const inputEl = event.currentTarget;
+    const rawFile = inputEl.files?.[0] ?? null;
+    let file = rawFile;
+    if (rawFile) {
+      const prepared = await compressImageIfNeeded(rawFile);
+      const validationError = validateSubmissionFile(prepared, field);
       if (validationError) {
-        event.target.value = "";
+        inputEl.value = "";
         setError(validationError);
         return;
       }
+      file = prepared;
     }
     setValues((old) => ({ ...old, [field.key]: file }));
     setError("");
@@ -353,7 +358,7 @@ export function PublicSubmissionForm({ type }: Props) {
                           key={value instanceof File ? `${field.key}-${value.name}-${value.size}` : `${field.key}-empty`}
                           type="file"
                           accept={field.accept}
-                          onChange={(e: ChangeEvent<HTMLInputElement>) => handleFileChange(field, e)}
+                          onChange={(e: ChangeEvent<HTMLInputElement>) => { void handleFileChange(field, e); }}
                         />
                         <span>
                           {value instanceof File
